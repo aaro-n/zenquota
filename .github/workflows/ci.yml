@@ -1,6 +1,6 @@
 name: CI
 
-# main 上的代码更新：编译 linux/amd64 测试版，并滚动更新 v999.0.0-test 预发布。
+# main 上的代码更新：编译 linux/amd64 测试版，并滚动更新 latest-assets 预发布。
 # 纯文档改动（*.md、LICENSE）自动跳过，不占用 Actions 时间。
 on:
   push:
@@ -20,7 +20,7 @@ jobs:
   linux-test-build:
     runs-on: ubuntu-latest
     permissions:
-      contents: write # 需要移动 v999.0.0-test 标签并发布预发布
+      contents: write # 需要向 latest-assets 预发布上传测试包
     steps:
       - uses: actions/checkout@v4
 
@@ -68,9 +68,11 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" dist/zenquota-linux-amd64-test --clobber
           else
+            printf '滚动预发布：稳定别名 + 最新 main 测试包。\n\n测试包（每次 main 推送更新）：\nhttps://github.com/%s/releases/download/%s/zenquota-linux-amd64-test\n\n这是预发布，不会占用 /releases/latest。\n' \
+              "${{ github.repository }}" "$tag" > notes.txt
             gh release create "$tag" dist/zenquota-linux-amd64-test \
               --title "Stable aliases & test build" \
-              --notes "滚动预发布：稳定别名 + 最新 main 测试包。\n\n测试包（每次 main 推送更新）：https://github.com/${{ github.repository }}/releases/download/${tag}/zenquota-linux-amd64-test\n\n这是预发布，不会占用 /releases/latest。" \
+              --notes-file notes.txt \
               --prerelease
           fi
           echo "updated ${tag} with test build ${short}"
