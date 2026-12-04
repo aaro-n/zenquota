@@ -4,6 +4,8 @@ on:
   push:
     tags:
       - "v*"
+      # 排除测试用预发布标签（如 v999.0.0-test），它们只由 CI 工作流管理
+      - "!v*-*"
 
 permissions:
   contents: write
