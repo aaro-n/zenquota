@@ -31,8 +31,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # 稳定别名放到独立的 latest-assets 预发布：
-      # 正式版资产列表保持干净，同时保留永久切换的 latest 下载地址。
+      # 稳定别名与测试包都放在 latest-assets：原地替换资产，不删除 Release。
       - name: publish stable aliases to latest-assets
         env:
           GH_TOKEN: ${{ github.token }}
@@ -40,6 +39,7 @@ jobs:
           set -euo pipefail
           tag="${GITHUB_REF_NAME}"
           ver="${tag#v}"
+          rolling="latest-assets"
 
           mkdir -p aliases
           for os in linux darwin; do
@@ -52,11 +52,12 @@ jobs:
           done
           ( cd aliases && sha256sum zenquota_* > checksums.txt )
 
-          git tag -f latest-assets "$GITHUB_SHA"
-          git push -f origin refs/tags/latest-assets
+          notes="指向最新正式版（${tag}）的稳定别名 + 最新 main 测试包。\n\n稳定别名：https://github.com/${{ github.repository }}/releases/download/${rolling}/zenquota_linux_amd64.tar.gz\n测试包：https://github.com/${{ github.repository }}/releases/download/${rolling}/zenquota-linux-amd64-test\n\n这是预发布，不会占用 /releases/latest。"
 
-          gh release delete latest-assets --yes >/dev/null 2>&1 || true
-          gh release create latest-assets aliases/zenquota_* aliases/checksums.txt \
-            --title "Stable aliases · ${tag}" \
-            --notes "指向最新正式版（${tag}）的稳定别名。\n\n下载地址：https://github.com/${{ github.repository }}/releases/download/latest-assets/<文件名>\n\n这是预发布，不会占用 /releases/latest。" \
-            --prerelease
+          if gh release view "$rolling" >/dev/null 2>&1; then
+            gh release upload "$rolling" aliases/zenquota_* aliases/checksums.txt --clobber
+            gh release edit "$rolling" --title "Stable aliases & test build · ${tag}" --notes "$notes"
+          else
+            gh release create "$rolling" aliases/zenquota_* aliases/checksums.txt \
+              --title "Stable aliases & test build · ${tag}" --notes "$notes" --prerelease
+          fi

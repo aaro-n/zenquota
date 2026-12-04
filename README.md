@@ -30,7 +30,7 @@ Authorization: Bearer <OpenCode Go API key>
 从 [Releases](https://github.com/aaro-n/zenquota/releases) 下载对应平台的压缩包，解压后把可执行文件放到 `PATH`。
 
 - **正式版**（如 `v0.0.1`）只放版本化文件：`zenquota_<version>_<os>_<arch>.tar.gz` / `.zip`
-- **`latest-assets`** 预发布放同名稳定别名（每次正式发布时更新），供固定地址下载；它是预发布，不会占用 `/releases/latest`
+- **`latest-assets`** 预发布放：6 个稳定别名 + `checksums.txt` + 最新 Linux 测试包；每次正式发布/每次 main 推送时原地更新（`--clobber`）。它是预发布，不会占用 `/releases/latest`
 
 | 系统 | 正式版里的文件 | 固定别名（latest-assets） |
 | --- | --- | --- |
@@ -50,7 +50,10 @@ https://github.com/aaro-n/zenquota/releases/download/latest-assets/zenquota_darw
 https://github.com/aaro-n/zenquota/releases/download/latest-assets/zenquota_windows_amd64.zip
 https://github.com/aaro-n/zenquota/releases/download/latest-assets/zenquota_windows_arm64.zip
 https://github.com/aaro-n/zenquota/releases/download/latest-assets/checksums.txt
+https://github.com/aaro-n/zenquota/releases/download/latest-assets/zenquota-linux-amd64-test
 ```
+
+最后一个是 **linux/amd64 测试包**（每次 main 推送更新，版本号 `test <sha>`）。
 
 具体版本号看 Release 标题或运行 `zenquota -version`；`checksums.txt` 里是各文件的 SHA-256，可用 `sha256sum -c` 校验。
 
@@ -711,7 +714,7 @@ zenquota_<version>_windows_amd64.zip    zenquota_<version>_windows_arm64.zip
 checksums.txt
 ```
 
-**`latest-assets` 预发布**：7 个稳定别名 + 独立 `checksums.txt`，每次正式发布时整体替换。
+**`latest-assets` 预发布**：6 个稳定别名 + `checksums.txt` + 最新 Linux 测试包，每次正式发布时用 `gh release upload --clobber` 原地替换（测试包由 main 构建维护）。
 
 ```text
 zenquota_linux_amd64.tar.gz    zenquota_linux_arm64.tar.gz
@@ -720,23 +723,22 @@ zenquota_windows_amd64.zip     zenquota_windows_arm64.zip
 checksums.txt
 ```
 
-它刻意标记为 prerelease，所以不会抢 `/releases/latest`（Latest 仍是正式版）；固定下载地址形如 `/releases/download/latest-assets/<别名>`。
+它刻意标记为 prerelease，所以不会抢 `/releases/latest`（Latest 仍是正式版）；固定下载地址形如 `/releases/download/latest-assets/<文件名>`。
 
 并自动生成 Release 说明（来自 CHANGELOG / commit）。
 
 4. CI（`.github/workflows/ci.yml`）：
-   - **push main**：跑 `gofmt` / `go vet` / `go test`，并编译 **linux/amd64 测试版**。
-   - 每次构建会把 **`v999.0.0-test` 标签重建并指向最新提交**，并删除重建同名预发布。版本号用 `v999.0.0-test` 是故意的：GitHub 按版本排序，它永远排在 `v0.x` / `v1.x` 正式版之前，与发布时间无关。
+   - **push main**：跑 `gofmt` / `go vet` / `go test`，编译 **linux/amd64 测试版**，并把 `zenquota-linux-amd64-test` 上传到 `latest-assets`（存在则 `--clobber`，不新建 Release、不建测试标签）。
    - 测试包固定地址（永远指向最新一次 main 构建）：
 
 ```text
-https://github.com/aaro-n/zenquota/releases/download/v999.0.0-test/zenquota-linux-amd64-test
+https://github.com/aaro-n/zenquota/releases/download/latest-assets/zenquota-linux-amd64-test
 ```
 
    - 版本号形如 `test <sha>`（如 `zenquota test 1a2b3c4 (linux/amd64)`）；Actions 里另有 `zenquota-linux-amd64-test` artifact（保留 14 天）。
-   - **纯文档改动**（`*.md`、`LICENSE`）自动跳过；PR 只构建不改标签/预发布。
+   - **纯文档改动**（`*.md`、`LICENSE`）自动跳过；PR 只构建不上传。
    - **push tag**：由 `release.yml` 调用 goreleaser，一次编译 linux / macOS / Windows × amd64 / arm64 的正式包（`v*-*` 形式的预发布标签被排除，不会触发）。
-   - 因为排序按版本号，正式版发布后 **`v999.0.0-test` 依旧在最前**，无需额外重建。
+   - `latest-assets` 是固定预发布，所以正式版发布后页面仍是：Latest `v0.0.1` + `latest-assets`，不会出现额外的测试标签。
 
 发布前检查：
 

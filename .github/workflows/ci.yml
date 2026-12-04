@@ -55,30 +55,22 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      # PR 只做构建校验，不改动测试标签/Release。
-      - name: publish rolling test prerelease
+      # PR 只做构建校验，不改动 latest-assets。
+      - name: publish test binary to latest-assets
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          tag="latest-assets"
           short="${GITHUB_SHA::7}"
-          tag="v999.0.0-test"
 
-          # 用固定且“永远更大”的预发布版本号：GitHub 按版本排序，
-          # 因此它始终排在 v0.x / v1.x 等正式版前面。
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -f -a "$tag" -m "test build ${short}" "$GITHUB_SHA"
-          git push -f origin "refs/tags/${tag}"
-
-          gh release delete "$tag" --yes >/dev/null 2>&1 || true
-          gh release create "$tag" dist/zenquota-linux-amd64-test \
-            --title "Test build · linux/amd64 · ${short}" \
-            --notes "main 自动构建（${short}），仅 linux/amd64，不是正式版本。
-
-          固定下载地址（始终指向最新测试构建）：
-          https://github.com/${{ github.repository }}/releases/download/${tag}/zenquota-linux-amd64-test
-
-          版本号：test ${short}" \
-            --prerelease
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/zenquota-linux-amd64-test --clobber
+          else
+            gh release create "$tag" dist/zenquota-linux-amd64-test \
+              --title "Stable aliases & test build" \
+              --notes "滚动预发布：稳定别名 + 最新 main 测试包。\n\n测试包（每次 main 推送更新）：https://github.com/${{ github.repository }}/releases/download/${tag}/zenquota-linux-amd64-test\n\n这是预发布，不会占用 /releases/latest。" \
+              --prerelease
+          fi
+          echo "updated ${tag} with test build ${short}"
