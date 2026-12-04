@@ -1,0 +1,16 @@
+# 构建产物
+/zenquota
+/zenquota.exe
+/dist/
+*.test
+*.out
+coverage.*
+
+# 本地私密配置（不要提交）
+zenquota-keys.json
+zenquota-config.json
+
+# 编辑器 / 系统
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,59 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  goreleaser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # 正式版发布后，把 test 预发布顶回列表最前：
+      # 先备份资产 → 删除重建（Release 按发布时间排序，重建即最新）→ 资产不变。
+      - name: keep test prerelease on top
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! gh release view test >/dev/null 2>&1; then
+            echo "尚无 test 预发布，跳过"
+            exit 0
+          fi
+
+          tmp="$(mktemp -d)"
+          gh release download test -p zenquota-linux-amd64-test -D "$tmp" || true
+          title="$(gh release view test --json name -q .name)"
+          body="$(gh release view test --json body -q .body)"
+          if [ -z "$title" ]; then
+            title="Test build · linux/amd64 · $(git rev-list -n1 test | cut -c1-7)"
+          fi
+
+          gh release delete test --yes
+          if [ -f "$tmp/zenquota-linux-amd64-test" ]; then
+            gh release create test "$tmp/zenquota-linux-amd64-test" \
+              --title "$title" --notes "$body" --prerelease
+          else
+            gh release create test --title "$title" --notes "$body" --prerelease
+          fi
+          rm -rf "$tmp"

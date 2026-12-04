@@ -1,0 +1,81 @@
+name: CI
+
+# main 上的代码更新：编译 linux/amd64 测试版，并滚动更新 test 预发布。
+# 纯文档改动（*.md、LICENSE）自动跳过，不占用 Actions 时间。
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "LICENSE"
+  pull_request:
+    paths-ignore:
+      - "**.md"
+      - "LICENSE"
+
+permissions:
+  contents: read
+
+jobs:
+  linux-test-build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # 需要移动 test 标签并发布预发布
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: gofmt
+        run: test -z "$(gofmt -l .)"
+
+      - name: vet
+        run: go vet ./...
+
+      - name: test
+        run: go test -count=1 ./...
+
+      - name: build linux test binary
+        run: |
+          mkdir -p dist
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
+            -ldflags="-s -w -X main.version=test -X main.commit=${GITHUB_SHA::7}" \
+            -o dist/zenquota-linux-amd64-test .
+
+      - name: show version
+        run: ./dist/zenquota-linux-amd64-test -version
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zenquota-linux-amd64-test
+          path: dist/zenquota-linux-amd64-test
+          if-no-files-found: error
+          retention-days: 14
+
+      # PR 只做构建校验，不改动 test 标签/Release。
+      - name: move test tag and publish prerelease
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          short="${GITHUB_SHA::7}"
+
+          # 滚动标签：始终指向最新 main 提交，位置在任何版本 tag 之前。
+          git tag -f test "$GITHUB_SHA"
+          git push -f origin refs/tags/test
+
+          # 删了再建，让这个预发布在 Releases 列表里始终排在最前面。
+          gh release delete test --yes >/dev/null 2>&1 || true
+          gh release create test dist/zenquota-linux-amd64-test \
+            --title "Test build · linux/amd64 · ${short}" \
+            --notes "main 自动构建（${short}），仅 linux/amd64，不是正式版本。
+
+          固定下载地址（始终指向最新测试构建）：
+          https://github.com/${{ github.repository }}/releases/download/test/zenquota-linux-amd64-test
+
+          版本号：test ${short}" \
+            --prerelease
