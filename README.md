@@ -27,9 +27,12 @@ Authorization: Bearer <OpenCode Go API key>
 
 ## 安装
 
-从 [Releases](https://github.com/aaro-n/zenquota/releases) 下载对应平台的压缩包，解压后把可执行文件放到 `PATH`：
+从 [Releases](https://github.com/aaro-n/zenquota/releases) 下载对应平台的压缩包，解压后把可执行文件放到 `PATH`。
 
-| 系统 | 版本化文件 | 稳定别名（latest 用） |
+- **正式版**（如 `v0.0.1`）只放版本化文件：`zenquota_<version>_<os>_<arch>.tar.gz` / `.zip`
+- **`latest-assets`** 预发布放同名稳定别名（每次正式发布时更新），供固定地址下载；它是预发布，不会占用 `/releases/latest`
+
+| 系统 | 正式版里的文件 | 固定别名（latest-assets） |
 | --- | --- | --- |
 | Linux / WSL | `zenquota_<version>_linux_amd64.tar.gz`（或 `_arm64`） | `zenquota_linux_amd64.tar.gz` |
 | macOS Intel | `zenquota_<version>_darwin_amd64.tar.gz` | `zenquota_darwin_amd64.tar.gz` |
@@ -37,22 +40,23 @@ Authorization: Bearer <OpenCode Go API key>
 | Windows x64 | `zenquota_<version>_windows_amd64.zip` | `zenquota_windows_amd64.zip` |
 | Windows ARM64 | `zenquota_<version>_windows_arm64.zip` | `zenquota_windows_arm64.zip` |
 
-每次发布同时上传两套名字：版本化文件方便归档，稳定别名让下面这些地址**永久指向最新正式版**（`/releases/latest` 自动忽略 `v999.0.0-test` 预发布）：
+固定地址**永久指向最新正式版**：
 
 ```text
-https://github.com/aaro-n/zenquota/releases/latest/download/zenquota_linux_amd64.tar.gz
-https://github.com/aaro-n/zenquota/releases/latest/download/zenquota_linux_arm64.tar.gz
-https://github.com/aaro-n/zenquota/releases/latest/download/zenquota_darwin_amd64.tar.gz
-https://github.com/aaro-n/zenquota/releases/latest/download/zenquota_darwin_arm64.tar.gz
-https://github.com/aaro-n/zenquota/releases/latest/download/zenquota_windows_amd64.zip
-https://github.com/aaro-n/zenquota/releases/latest/download/zenquota_windows_arm64.zip
-https://github.com/aaro-n/zenquota/releases/latest/download/checksums.txt
+https://github.com/aaro-n/zenquota/releases/download/latest-assets/zenquota_linux_amd64.tar.gz
+https://github.com/aaro-n/zenquota/releases/download/latest-assets/zenquota_linux_arm64.tar.gz
+https://github.com/aaro-n/zenquota/releases/download/latest-assets/zenquota_darwin_amd64.tar.gz
+https://github.com/aaro-n/zenquota/releases/download/latest-assets/zenquota_darwin_arm64.tar.gz
+https://github.com/aaro-n/zenquota/releases/download/latest-assets/zenquota_windows_amd64.zip
+https://github.com/aaro-n/zenquota/releases/download/latest-assets/zenquota_windows_arm64.zip
+https://github.com/aaro-n/zenquota/releases/download/latest-assets/checksums.txt
 ```
 
 具体版本号看 Release 标题或运行 `zenquota -version`；`checksums.txt` 里是各文件的 SHA-256，可用 `sha256sum -c` 校验。
 
 ```bash
 # Linux / WSL / macOS
+curl -fLO https://github.com/aaro-n/zenquota/releases/download/latest-assets/zenquota_linux_amd64.tar.gz
 tar -xzf zenquota_linux_amd64.tar.gz
 chmod +x zenquota
 mv zenquota ~/.local/bin/        # 确保 ~/.local/bin 在 PATH
@@ -61,6 +65,7 @@ zenquota -version
 
 ```powershell
 # Windows PowerShell
+curl.exe -fLO https://github.com/aaro-n/zenquota/releases/download/latest-assets/zenquota_windows_amd64.zip
 expand-archive zenquota_windows_amd64.zip
 move zenquota.exe "$env:LOCALAPPDATA\Microsoft\WindowsApps\"
 zenquota -version
@@ -69,10 +74,10 @@ zenquota -version
 或用 Go 安装：
 
 ```bash
-go install github.com/aaro-n/zenquota@latest     # 发布到 GitHub 后换成你的路径
+go install github.com/aaro-n/zenquota@latest
 ```
 
-或从源码构建（当前仓库的 module 名是 `zenquota`，发布前可改成 `github.com/aaro-n/zenquota`）：
+或从源码构建（module 已是 `github.com/aaro-n/zenquota`）：
 
 ```bash
 cd ~/opencode-go-copilot/zenquota
@@ -697,17 +702,25 @@ git push origin v0.0.1
 
 `.github/workflows/release.yml` 会在 tag 推送后调用 goreleaser，产出：
 
+**正式 Release（如 v0.0.1）**：只有 7 个版本化文件
+
 ```text
 zenquota_<version>_linux_amd64.tar.gz   zenquota_<version>_linux_arm64.tar.gz
 zenquota_<version>_darwin_amd64.tar.gz  zenquota_<version>_darwin_arm64.tar.gz
 zenquota_<version>_windows_amd64.zip    zenquota_<version>_windows_arm64.zip
-zenquota_linux_amd64.tar.gz             zenquota_linux_arm64.tar.gz
-zenquota_darwin_amd64.tar.gz            zenquota_darwin_arm64.tar.gz
-zenquota_windows_amd64.zip              zenquota_windows_arm64.zip
 checksums.txt
 ```
 
-同一份文件会以“版本名 + 稳定别名”两种名字上传；稳定别名供 `/releases/latest/download/<别名>` 使用。
+**`latest-assets` 预发布**：7 个稳定别名 + 独立 `checksums.txt`，每次正式发布时整体替换。
+
+```text
+zenquota_linux_amd64.tar.gz    zenquota_linux_arm64.tar.gz
+zenquota_darwin_amd64.tar.gz   zenquota_darwin_arm64.tar.gz
+zenquota_windows_amd64.zip     zenquota_windows_arm64.zip
+checksums.txt
+```
+
+它刻意标记为 prerelease，所以不会抢 `/releases/latest`（Latest 仍是正式版）；固定下载地址形如 `/releases/download/latest-assets/<别名>`。
 
 并自动生成 Release 说明（来自 CHANGELOG / commit）。
 

@@ -23,26 +23,13 @@ builds:
       - -s -w -X main.version={{.Version}} -X main.commit={{.ShortCommit}}
 
 archives:
-  # 版本化文件名：zenquota_0.0.1_linux_amd64.tar.gz
+  # 正式 Release 只放版本化文件：zenquota_0.0.1_linux_amd64.tar.gz
+  # 稳定别名由 release.yml 发布到独立的 latest-assets 预发布。
   - id: versioned
     formats:
       - tar.gz
     name_template: >-
       {{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}
-    format_overrides:
-      - goos: windows
-        formats:
-          - zip
-    files:
-      - LICENSE
-      - README.md
-
-  # 稳定别名：zenquota_linux_amd64.tar.gz，供 releases/latest/download/ 永久指向
-  - id: latest
-    formats:
-      - tar.gz
-    name_template: >-
-      {{ .ProjectName }}_{{ .Os }}_{{ .Arch }}
     format_overrides:
       - goos: windows
         formats:

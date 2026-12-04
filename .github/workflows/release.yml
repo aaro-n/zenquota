@@ -30,3 +30,33 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # 稳定别名放到独立的 latest-assets 预发布：
+      # 正式版资产列表保持干净，同时保留永久切换的 latest 下载地址。
+      - name: publish stable aliases to latest-assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          ver="${tag#v}"
+
+          mkdir -p aliases
+          for os in linux darwin; do
+            for arch in amd64 arm64; do
+              cp "dist/zenquota_${ver}_${os}_${arch}.tar.gz" "aliases/zenquota_${os}_${arch}.tar.gz"
+            done
+          done
+          for arch in amd64 arm64; do
+            cp "dist/zenquota_${ver}_windows_${arch}.zip" "aliases/zenquota_windows_${arch}.zip"
+          done
+          ( cd aliases && sha256sum zenquota_* > checksums.txt )
+
+          git tag -f latest-assets "$GITHUB_SHA"
+          git push -f origin refs/tags/latest-assets
+
+          gh release delete latest-assets --yes >/dev/null 2>&1 || true
+          gh release create latest-assets aliases/zenquota_* aliases/checksums.txt \
+            --title "Stable aliases · ${tag}" \
+            --notes "指向最新正式版（${tag}）的稳定别名。\n\n下载地址：https://github.com/${{ github.repository }}/releases/download/latest-assets/<文件名>\n\n这是预发布，不会占用 /releases/latest。" \
+            --prerelease
