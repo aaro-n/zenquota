@@ -64,8 +64,11 @@ jobs:
           set -euo pipefail
           short="${GITHUB_SHA::7}"
 
-          # 滚动标签：始终指向最新 main 提交，位置在任何版本 tag 之前。
-          git tag -f test "$GITHUB_SHA"
+          # 滚动标签：始终指向最新 main 提交；用附注标签，Release 的 created_at
+          # 才会取 tagger 时间，从而排在版本标签之前。
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -f -a test -m "test build ${short}" "$GITHUB_SHA"
           git push -f origin refs/tags/test
 
           # 删了再建，让这个预发布在 Releases 列表里始终排在最前面。

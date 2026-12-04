@@ -42,14 +42,23 @@ jobs:
           fi
 
           tmp="$(mktemp -d)"
+          sha="$(git rev-list -n1 test)"
           gh release download test -p zenquota-linux-amd64-test -D "$tmp" || true
           title="$(gh release view test --json name -q .name)"
           body="$(gh release view test --json body -q .body)"
           if [ -z "$title" ]; then
-            title="Test build · linux/amd64 · $(git rev-list -n1 test | cut -c1-7)"
+            title="Test build · linux/amd64 · $(git rev-parse --short "$sha")"
           fi
 
+          # 关键：Release 排序用 created_at，而它取自标签对象时间。
+          # 轻量标签会用旧提交时间，所以必须删掉后用「附注标签」重建（tagger=现在）。
           gh release delete test --yes
+          git push origin :refs/tags/test
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -f -a test -m "test build $(git rev-parse --short "$sha")" "$sha"
+          git push origin refs/tags/test
+
           if [ -f "$tmp/zenquota-linux-amd64-test" ]; then
             gh release create test "$tmp/zenquota-linux-amd64-test" \
               --title "$title" --notes "$body" --prerelease

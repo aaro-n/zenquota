@@ -713,7 +713,7 @@ checksums.txt
 
 4. CI（`.github/workflows/ci.yml`）：
    - **push main**：跑 `gofmt` / `go vet` / `go test`，并编译 **linux/amd64 测试版**。
-   - 每次构建会把 **`test` 标签强制移到最新提交**（因此它永远在 `v0.0.1` 等版本标签之前），并**删除重建**预发布 `test`，使其在 Releases 列表里始终排在最前。
+   - 每次构建会把 **`test` 标签用「附注标签」重建并指向最新提交**（tagger 时间 = 构建时间，因此 Release 的 `created_at` 最新），并删除重建预发布 `test`。
    - 测试包固定地址（永远指向最新一次 main 构建）：
 
 ```text
@@ -723,7 +723,7 @@ https://github.com/aaro-n/zenquota/releases/download/test/zenquota-linux-amd64-t
    - 版本号形如 `test <sha>`（如 `zenquota test 1a2b3c4 (linux/amd64)`）；Actions 里另有 `zenquota-linux-amd64-test` artifact（保留 14 天）。
    - **纯文档改动**（`*.md`、`LICENSE`）自动跳过；PR 只构建不改标签/预发布。
    - **push tag**：由 `release.yml` 调用 goreleaser，一次编译 linux / macOS / Windows × amd64 / arm64 的正式包（`test` 标签不匹配 `v*`，不会触发）。
-   - 正式版发布后，工作流会把 `test` 预发布**备份资产 → 删除重建**，让它重新成为最新发布，因此 **Releases 列表里 `test` 永远在 `v0.0.1` 等版本之上**。
+   - 正式版发布后，工作流会备份 test 资产 → 删除 Release 与 `test` 标签 → 用附注标签重建（时间=现在）→ 重建预发布，所以 **Releases 列表里 `test` 永远在 `v0.0.1` 等版本之上**。
 
 发布前检查：
 
