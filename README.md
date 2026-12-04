@@ -37,7 +37,7 @@ Authorization: Bearer <OpenCode Go API key>
 | Windows x64 | `zenquota_<version>_windows_amd64.zip` | `zenquota_windows_amd64.zip` |
 | Windows ARM64 | `zenquota_<version>_windows_arm64.zip` | `zenquota_windows_arm64.zip` |
 
-每次发布同时上传两套名字：版本化文件方便归档，稳定别名让下面这些地址**永久指向最新正式版**（`/releases/latest` 自动忽略 `test` 预发布）：
+每次发布同时上传两套名字：版本化文件方便归档，稳定别名让下面这些地址**永久指向最新正式版**（`/releases/latest` 自动忽略 `v999.0.0-test` 预发布）：
 
 ```text
 https://github.com/aaro-n/zenquota/releases/latest/download/zenquota_linux_amd64.tar.gz
@@ -713,17 +713,17 @@ checksums.txt
 
 4. CI（`.github/workflows/ci.yml`）：
    - **push main**：跑 `gofmt` / `go vet` / `go test`，并编译 **linux/amd64 测试版**。
-   - 每次构建会把 **`test` 标签用「附注标签」重建并指向最新提交**（tagger 时间 = 构建时间，因此 Release 的 `created_at` 最新），并删除重建预发布 `test`。
+   - 每次构建会把 **`v999.0.0-test` 标签重建并指向最新提交**，并删除重建同名预发布。版本号用 `v999.0.0-test` 是故意的：GitHub 按版本排序，它永远排在 `v0.x` / `v1.x` 正式版之前，与发布时间无关。
    - 测试包固定地址（永远指向最新一次 main 构建）：
 
 ```text
-https://github.com/aaro-n/zenquota/releases/download/test/zenquota-linux-amd64-test
+https://github.com/aaro-n/zenquota/releases/download/v999.0.0-test/zenquota-linux-amd64-test
 ```
 
    - 版本号形如 `test <sha>`（如 `zenquota test 1a2b3c4 (linux/amd64)`）；Actions 里另有 `zenquota-linux-amd64-test` artifact（保留 14 天）。
    - **纯文档改动**（`*.md`、`LICENSE`）自动跳过；PR 只构建不改标签/预发布。
-   - **push tag**：由 `release.yml` 调用 goreleaser，一次编译 linux / macOS / Windows × amd64 / arm64 的正式包（`test` 标签不匹配 `v*`，不会触发）。
-   - 正式版发布后，工作流会备份 test 资产 → 删除 Release 与 `test` 标签 → 用附注标签重建（时间=现在）→ 重建预发布，所以 **Releases 列表里 `test` 永远在 `v0.0.1` 等版本之上**。
+   - **push tag**：由 `release.yml` 调用 goreleaser，一次编译 linux / macOS / Windows × amd64 / arm64 的正式包（`v*-*` 形式的预发布标签被排除，不会触发）。
+   - 因为排序按版本号，正式版发布后 **`v999.0.0-test` 依旧在最前**，无需额外重建。
 
 发布前检查：
 
