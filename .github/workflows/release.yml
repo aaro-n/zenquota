@@ -10,6 +10,11 @@ on:
 permissions:
   contents: write
 
+# 与 main 推送串行，避免同时改写 latest-assets 的 checksums.txt。
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   goreleaser:
     runs-on: ubuntu-latest
@@ -52,12 +57,23 @@ jobs:
           done
           ( cd aliases && sha256sum zenquota_* > checksums.txt )
 
-          notes="指向最新正式版（${tag}）的稳定别名 + 最新 main 测试包。\n\n稳定别名：https://github.com/${{ github.repository }}/releases/download/${rolling}/zenquota_linux_amd64.tar.gz\n测试包：https://github.com/${{ github.repository }}/releases/download/${rolling}/zenquota-linux-amd64-test\n\n这是预发布，不会占用 /releases/latest。"
+          # 若 latest-assets 已有测试包，把它的哈希也并入统一的 checksums.txt。
+          if gh release view "$rolling" >/dev/null 2>&1; then
+            mkdir -p testpkg
+            if gh release download "$rolling" -p zenquota_test_linux_amd64.tar.gz -D testpkg 2>/dev/null; then
+              sha256sum testpkg/zenquota_test_linux_amd64.tar.gz \
+                | awk '{print $1"  zenquota_test_linux_amd64.tar.gz"}' >> aliases/checksums.txt
+              sort -k2 aliases/checksums.txt -o aliases/checksums.txt
+            fi
+          fi
+
+          printf '指向最新正式版（%s）的稳定别名 + 最新 main 测试包。\n\n稳定别名：https://github.com/%s/releases/download/%s/zenquota_linux_amd64.tar.gz\n测试包：https://github.com/%s/releases/download/%s/zenquota_test_linux_amd64.tar.gz\n\n测试包解压后运行：tar -xzf zenquota_test_linux_amd64.tar.gz && ./zenquota -version\n\n这是预发布，不会占用 /releases/latest。\n' \
+            "$tag" "${{ github.repository }}" "$rolling" "${{ github.repository }}" "$rolling" > notes.txt
 
           if gh release view "$rolling" >/dev/null 2>&1; then
             gh release upload "$rolling" aliases/zenquota_* aliases/checksums.txt --clobber
-            gh release edit "$rolling" --title "Stable aliases & test build · ${tag}" --notes "$notes"
+            gh release edit "$rolling" --title "Stable aliases & test build · ${tag}" --notes-file notes.txt
           else
             gh release create "$rolling" aliases/zenquota_* aliases/checksums.txt \
-              --title "Stable aliases & test build · ${tag}" --notes "$notes" --prerelease
+              --title "Stable aliases & test build · ${tag}" --notes-file notes.txt --prerelease
           fi

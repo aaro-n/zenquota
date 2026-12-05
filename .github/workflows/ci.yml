@@ -16,6 +16,11 @@ on:
 permissions:
   contents: read
 
+# 同一分支的推送串行执行，避免两次 main 构建并发改写 checksums.txt。
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   linux-test-build:
     runs-on: ubuntu-latest
@@ -38,25 +43,26 @@ jobs:
       - name: test
         run: go test -count=1 ./...
 
-      - name: build linux test binary
+      - name: build linux test archive
         run: |
           mkdir -p dist
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
             -ldflags="-s -w -X main.version=test -X main.commit=${GITHUB_SHA::7}" \
-            -o dist/zenquota-linux-amd64-test .
+            -o dist/zenquota .
+          tar -C dist -czf dist/zenquota_test_linux_amd64.tar.gz zenquota
 
       - name: show version
-        run: ./dist/zenquota-linux-amd64-test -version
+        run: ./dist/zenquota -version
 
       - uses: actions/upload-artifact@v4
         with:
           name: zenquota-linux-amd64-test
-          path: dist/zenquota-linux-amd64-test
+          path: dist/zenquota_test_linux_amd64.tar.gz
           if-no-files-found: error
           retention-days: 14
 
       # PR 只做构建校验，不改动 latest-assets。
-      - name: publish test binary to latest-assets
+      - name: publish test archive to latest-assets
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -64,15 +70,35 @@ jobs:
           set -euo pipefail
           tag="latest-assets"
           short="${GITHUB_SHA::7}"
+          archive="zenquota_test_linux_amd64.tar.gz"
+
+          # 旧的裸二进制已被 tar.gz 取代，顺手删掉。
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release delete-asset "$tag" zenquota-linux-amd64-test -y >/dev/null 2>&1 || true
+          fi
+
+          # checksums.txt 统一覆盖 6 个别名 + 测试包：保留已有别名行，换掉测试包行。
+          mkdir -p sums
+          if gh release view "$tag" >/dev/null 2>&1; then
+            # 拿不到现有 checksums.txt 就失败，避免上传一份只有测试包行的残缺校验文件。
+            gh release download "$tag" -p checksums.txt -O sums/old.txt
+          fi
+          if [ -f sums/old.txt ]; then
+            grep -vE "  zenquota_test_linux_amd64[.]tar[.]gz$" sums/old.txt > sums/keep.txt || true
+          else
+            : > sums/keep.txt
+          fi
+          sha=$(sha256sum "dist/$archive" | awk '{print $1}')
+          { cat sums/keep.txt; printf '%s  %s\n' "$sha" "$archive"; } | sort -k2 > sums/checksums.txt
 
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" dist/zenquota-linux-amd64-test --clobber
+            gh release upload "$tag" "dist/$archive" sums/checksums.txt --clobber
           else
-            printf '滚动预发布：稳定别名 + 最新 main 测试包。\n\n测试包（每次 main 推送更新）：\nhttps://github.com/%s/releases/download/%s/zenquota-linux-amd64-test\n\n这是预发布，不会占用 /releases/latest。\n' \
-              "${{ github.repository }}" "$tag" > notes.txt
-            gh release create "$tag" dist/zenquota-linux-amd64-test \
+            printf '滚动预发布：稳定别名 + 最新 main 测试包。\n\n测试包（每次 main 推送更新）：\nhttps://github.com/%s/releases/download/%s/%s\n\n解压后运行：tar -xzf %s && ./zenquota -version\n\n这是预发布，不会占用 /releases/latest。\n' \
+              "${{ github.repository }}" "$tag" "$archive" "$archive" > notes.txt
+            gh release create "$tag" "dist/$archive" sums/checksums.txt \
               --title "Stable aliases & test build" \
               --notes-file notes.txt \
               --prerelease
           fi
-          echo "updated ${tag} with test build ${short}"
+          echo "updated ${tag} with ${archive} (${short})"

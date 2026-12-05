@@ -30,7 +30,7 @@ Authorization: Bearer <OpenCode Go API key>
 从 [Releases](https://github.com/aaro-n/zenquota/releases) 下载对应平台的压缩包，解压后把可执行文件放到 `PATH`。
 
 - **正式版**（如 `v0.0.1`）只放版本化文件：`zenquota_<version>_<os>_<arch>.tar.gz` / `.zip`
-- **`latest-assets`** 预发布放：6 个稳定别名 + `checksums.txt` + 最新 Linux 测试包；每次正式发布/每次 main 推送时原地更新（`--clobber`）。它是预发布，不会占用 `/releases/latest`
+- **`latest-assets`** 预发布放：6 个稳定别名 + `zenquota_test_linux_amd64.tar.gz`（最新 main 测试包）+ 统一的 `checksums.txt`（覆盖以上 7 个文件）；每次正式发布/每次 main 推送时原地更新（`--clobber`）。它是预发布，不会占用 `/releases/latest`
 
 | 系统 | 正式版里的文件 | 固定别名（latest-assets） |
 | --- | --- | --- |
@@ -50,12 +50,18 @@ https://github.com/aaro-n/zenquota/releases/download/latest-assets/zenquota_darw
 https://github.com/aaro-n/zenquota/releases/download/latest-assets/zenquota_windows_amd64.zip
 https://github.com/aaro-n/zenquota/releases/download/latest-assets/zenquota_windows_arm64.zip
 https://github.com/aaro-n/zenquota/releases/download/latest-assets/checksums.txt
-https://github.com/aaro-n/zenquota/releases/download/latest-assets/zenquota-linux-amd64-test
+https://github.com/aaro-n/zenquota/releases/download/latest-assets/zenquota_test_linux_amd64.tar.gz
 ```
 
-最后一个是 **linux/amd64 测试包**（每次 main 推送更新，版本号 `test <sha>`）。
+最后一个是 **linux/amd64 测试包**（每次 main 推送更新，版本号 `test <sha>`）：
 
-具体版本号看 Release 标题或运行 `zenquota -version`；`checksums.txt` 里是各文件的 SHA-256，可用 `sha256sum -c` 校验。
+```bash
+curl -fLO https://github.com/aaro-n/zenquota/releases/download/latest-assets/zenquota_test_linux_amd64.tar.gz
+tar -xzf zenquota_test_linux_amd64.tar.gz
+./zenquota -version
+```
+
+`checksums.txt` 里是全部 7 个文件（含测试包）的 SHA-256，可用 `sha256sum -c checksums.txt` 校验。
 
 ```bash
 # Linux / WSL / macOS
@@ -714,12 +720,13 @@ zenquota_<version>_windows_amd64.zip    zenquota_<version>_windows_arm64.zip
 checksums.txt
 ```
 
-**`latest-assets` 预发布**：6 个稳定别名 + `checksums.txt` + 最新 Linux 测试包，每次正式发布时用 `gh release upload --clobber` 原地替换（测试包由 main 构建维护）。
+**`latest-assets` 预发布**：6 个稳定别名 + `zenquota_test_linux_amd64.tar.gz`（最新 main 测试包）+ 统一的 `checksums.txt`，每次正式发布时用 `gh release upload --clobber` 原地替换（测试包由 main 构建维护）。
 
 ```text
 zenquota_linux_amd64.tar.gz    zenquota_linux_arm64.tar.gz
 zenquota_darwin_amd64.tar.gz   zenquota_darwin_arm64.tar.gz
 zenquota_windows_amd64.zip     zenquota_windows_arm64.zip
+zenquota_test_linux_amd64.tar.gz
 checksums.txt
 ```
 
@@ -728,11 +735,11 @@ checksums.txt
 并自动生成 Release 说明（来自 CHANGELOG / commit）。
 
 4. CI（`.github/workflows/ci.yml`）：
-   - **push main**：跑 `gofmt` / `go vet` / `go test`，编译 **linux/amd64 测试版**，并把 `zenquota-linux-amd64-test` 上传到 `latest-assets`（存在则 `--clobber`，不新建 Release、不建测试标签）。
+   - **push main**：跑 `gofmt` / `go vet` / `go test`，编译 **linux/amd64 测试版**并打包为 `zenquota_test_linux_amd64.tar.gz`，上传到 `latest-assets`（存在则 `--clobber`，不新建 Release、不建测试标签），同时把它的 SHA-256 写进统一的 `checksums.txt`。
    - 测试包固定地址（永远指向最新一次 main 构建）：
 
 ```text
-https://github.com/aaro-n/zenquota/releases/download/latest-assets/zenquota-linux-amd64-test
+https://github.com/aaro-n/zenquota/releases/download/latest-assets/zenquota_test_linux_amd64.tar.gz
 ```
 
    - 版本号形如 `test <sha>`（如 `zenquota test 1a2b3c4 (linux/amd64)`）；Actions 里另有 `zenquota-linux-amd64-test` artifact（保留 14 天）。
